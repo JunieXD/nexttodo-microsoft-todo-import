@@ -1,0 +1,15 @@
+{
+  "name": { "zh": "从 To Do 导入", "en": "Microsoft To Do import" },
+  "description": { "zh": "登录微软账号，把 To Do 的列表和任务导入为事项，带上日期、重复和附件", "en": "Sign in to Microsoft and import your To Do lists as tasks, with their dates, repeats, reminders, steps and files" },
+  "author": { "name": "NextTodo" },
+  "version": "1.0.0",
+  "api": "1.5",
+  "categories": ["integration"],
+  "icon": "icon.svg",
+  "screens": ["phone", "computer"],
+  "screenshots": ["screenshot.png"],
+  "permissions": ["read", "write", "attach", "network"],
+  "network": ["login.microsoftonline.com", "graph.microsoft.com"],
+  "network_reason": { "zh": "登录微软账号，读取 Microsoft To Do 里的列表和任务", "en": "To sign in to Microsoft and read your lists and tasks in To Do" },
+  "pages": [{ "id": "import", "title": { "zh": "从 To Do 导入", "en": "Microsoft To Do import" }, "icon": "icon.svg", "file": "index.html" }]
+}

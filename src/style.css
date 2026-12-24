@@ -1,0 +1,28 @@
+/* Cards one under another, no wider than 600 in the middle; the buttons at the end, as NextTodo's dialogs have them. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+}
+
+#page {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 8px 0 24px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 20px max(var(--nt-card-margin), 16px) 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px var(--nt-space);
+}
