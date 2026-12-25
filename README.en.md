@@ -24,7 +24,7 @@ Sign in to Microsoft and bring your To Do into NextTodo in one go: lists become 
 | In To Do | In NextTodo |
 |---|---|
 | Lists | Folders; what is in the default list, “Tasks”, goes right into the place chosen. A list with the name of a folder already there goes into that one; where that is a plugin's, into a new one with 2 after its name |
-| Title, note | Title, description; without a title, the first line of the note. Of a note over 20,000 characters, only the first of it |
+| Title, note | Title, description; without a title, the first line of the note. Of a note over 20,000 characters, steps in it as a checklist included, only the first of it |
 | Steps | A checklist in the description, ticked as they were; with “As tasks”, prerequisites of the task they belong to: that comes up once they are done |
 | Starred (important) | Starred |
 | Due date | Due |

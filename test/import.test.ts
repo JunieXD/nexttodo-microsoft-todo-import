@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Data, PluginOp } from "@nexttodo/plugin";
 import type { TodoList, TodoTask } from "../src/graph.ts";
-import { type Options, chosen, make, unmake } from "../src/make.ts";
+import { type Options, chosen, make, tooLong, unmake } from "../src/make.ts";
 import { plan } from "../src/plan.ts";
 import { type Recurrence, copyRepeat } from "../src/repeat.ts";
 
@@ -48,6 +48,7 @@ test("a due day is the one whose midnight Microsoft gives in UTC, wherever it wa
   // Set through the API, or on a journey a few hours away.
   assert.equal(due("2026-12-25T00:00", "Asia/Shanghai"), "2026-12-25");
   assert.equal(due("2026-12-25T00:00", "America/Los_Angeles"), "2026-12-25");
+  assert.equal(due("2026-12-25T00:00", "Pacific/Auckland"), "2026-12-25");
   assert.equal(due("2026-12-24T16:00", "Asia/Tokyo"), "2026-12-25");
   assert.equal(only({ dueDateTime: { dateTime: "2026-12-25T00:00:00.0000000", timeZone: "Pacific Standard Time" } }).due?.date, "2026-12-25");
 });
@@ -172,4 +173,26 @@ test("the list of flagged mail comes only with something in it", () => {
   const names = (...lists: TodoList[]) => planned(lists).map((l) => l.name);
   assert.deepEqual(names(list("家", []), list("Flagged Emails", [], "flaggedEmails")), ["家"]);
   assert.deepEqual(names(list("Flagged Emails", [task({ title: "回信" })], "flaggedEmails")), ["Flagged Emails"]);
+});
+
+test("a folder of two imports goes with the last one undone, and one of the user's own stays", () => {
+  const [first, second] = [list("家", [task({ title: "一" })]), list("家", [task({ title: "二" })])];
+  const imported = (l: TodoList, d: Data, known = {}) => make(chosen(planned([l]), ALL), ALL, d, known).made;
+  const one = imported(first, data());
+  const folder = one.folders["list 家"];
+  const two = imported(second, data(), one.folders);
+  const there = (...made: (typeof one)[]) => data({ folders: [{ id: folder, parent_id: null }], tasks: made.flatMap((m) => Object.values(m.tasks)).map((id) => ({ id, folder_id: folder })) } as unknown as Partial<Data>);
+  assert.deepEqual(unmake(one, there(one, two)), [{ op: "task.delete", id: Object.values(one.tasks)[0] }]);
+  assert.deepEqual(unmake(two, there(two)), [{ op: "folder.delete", id: folder }]);
+  // Another list of the same name goes into it as well.
+  const other = imported({ ...second, id: "another" }, data({ folders: [{ id: folder, name: "家", parent_id: null }] } as unknown as Partial<Data>), one.folders);
+  assert.deepEqual(unmake(other, there(other)), [{ op: "folder.delete", id: folder }]);
+  const own = data({ folders: [{ id: "own", name: "家", parent_id: null }] } as unknown as Partial<Data>);
+  assert.deepEqual(imported(list("家", [task({ title: "一" }), task({ title: "二" })]), own).folders, {});
+});
+
+test("a note too long with its steps is told, unless they become tasks", () => {
+  const item = only({ title: "长", body: { content: "字".repeat(19_990), contentType: "text" }, checklistItems: [{ id: "1", displayName: "一个步骤", isChecked: false, createdDateTime: "2026-12-01T00:00:00Z" }] });
+  assert.equal(tooLong(item, ALL), true);
+  assert.equal(tooLong(item, { ...ALL, steps: "tasks" }), false);
 });

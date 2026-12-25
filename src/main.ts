@@ -4,7 +4,7 @@
 import type { Data, FolderId } from "@nexttodo/plugin";
 import { download, files, givesFiles, read, signIn } from "./graph.ts";
 import { textOf } from "./html.ts";
-import { type Chosen, type Made, type Options, batches, chosen, make, stepTasks, unmake } from "./make.ts";
+import { type Chosen, type Made, type Options, batches, chosen, make, stepTasks, tooLong, unmake } from "./make.ts";
 import { type Item, type List, daysAfter, plan } from "./plan.ts";
 import { say } from "./text.ts";
 import "./style.css";
@@ -166,7 +166,8 @@ async function connect() {
     go({ at: "preview", token, lists });
   } catch (e) {
     if (mine !== connecting) return;
-    go({ at: "start" });
+    // The lists still being read say no more.
+    cancel();
     throw e;
   }
 }
@@ -216,7 +217,7 @@ function preview({ lists, busy }: Extract<Stage, { at: "preview" }>, data: Data,
     ...(filesLeft ? [row(t.filesLeft(filesLeft))] : []),
     ...said((i) => i.once, t.once),
     ...said((i) => i.lost, t.lost),
-    ...said((i) => i.long, t.long),
+    ...said((i) => tooLong(i, o), t.long),
     ...said((i) => i.files === "withheld", t.withheld),
   );
 
@@ -310,8 +311,9 @@ async function importAll() {
       const folders = { ...kept(over.map(([, i]) => i.folders), data.folders), ...made.folders };
       const all = new Map([...imports].filter(([k]) => !over.some(([o]) => o === k))).set(key, { at: Date.now(), into: options.into, ...made, folders });
       if ([...all].reduce((sum, [k, i]) => sum + bytes(JSON.stringify([k, pack(i)])), 0) > MAX_STORAGE) throw new Error(say().full);
-      await nt.storage.set(key, pack(all.get(key)!));
+      // Those over first: with them, a large one may be more than there is room for.
       for (const [k] of over) await nt.storage.remove(k);
+      await nt.storage.set(key, pack(all.get(key)!));
       for (const change of changes) await nt.apply(change);
     }
     const { count, big } = await bringFiles(token, wanted, { ...before.tasks, ...made.tasks }, (n) => busy(say().bringing(n, wanted.length)));

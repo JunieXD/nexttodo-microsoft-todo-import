@@ -133,8 +133,9 @@ function doneAt(t: TodoTask, clock: Clock): number {
 
 const instant = (w: When) => Date.parse(`${w.dateTime.slice(0, 19)}Z`);
 
-/** The day that starts at `w`: with the nearest midnight here, as it was one where the day was chosen. */
-const dayOf = (w: When, clock: Clock) => (w.timeZone === "UTC" ? clock(instant(w) + DAY / 2).date : w.dateTime.slice(0, 10));
+/** The day that starts at `w`: with the nearest midnight here, as it was one where the day was chosen; at midnight in UTC, that
+ * day, as set through the API. */
+const dayOf = (w: When, clock: Clock) => (w.timeZone === "UTC" && instant(w) % DAY ? clock(instant(w) + DAY / 2).date : w.dateTime.slice(0, 10));
 
 /** What the clock here says at `w`; one with a time zone of its own goes by that one's. */
 const timeOf = (w: When, clock: Clock) => (w.timeZone === "UTC" ? clock(instant(w)) : { date: w.dateTime.slice(0, 10), time: w.dateTime.slice(11, 16) });

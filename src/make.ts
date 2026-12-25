@@ -45,19 +45,22 @@ export function make(picks: Chosen[], o: Options, data: Data, known: Made["folde
   // Those right where the lists go, by name; `null` for a plugin's, which tasks can't go in. Those others share are not among
   // the user's own.
   const named = new Map(data.folders.filter((f) => f.parent_id === o.into && !others(data, f)).map((f) => [f.name, f.plugin ? null : f.id]));
-  const ids = new Map(Object.entries(known));
+  const ids = new Map<string, FolderId>();
+  // Those imports made, this one too: each keeps the ones it uses, and undoing the last of them deletes them.
+  const ours = new Set(Object.values(known));
   const folderOf = ({ id: list, name }: List): FolderId | null => {
     if (!name) return o.into;
     const there = ids.get(list);
     if (there) return there;
     let called = name;
     for (let n = 2; named.get(called) === null; n++) called = `${cut(name, MAX_NAME - 4)} ${n}`;
-    const id = named.get(called) ?? nt.id();
-    if (!named.has(called)) {
+    const id = known[list] ?? named.get(called) ?? nt.id();
+    if (!known[list] && !named.has(called)) {
       named.set(called, id);
-      made.folders[list] = id;
+      ours.add(id);
       parts.push([{ op: "folder.create", id, name: called, ...(o.into && { parent_id: o.into }) }]);
     }
+    if (ours.has(id)) made.folders[list] = id;
     ids.set(list, id);
     return id;
   };
@@ -107,10 +110,16 @@ export function make(picks: Chosen[], o: Options, data: Data, known: Made["folde
   return { changes: batches(parts), made };
 }
 
+const listOf = (steps: Step[]) => steps.map((s) => `- [${s.doneAt ? "x" : " "}] ${s.title}`).join("\n");
+
+/** Whether more is written on `item` than a description takes, its steps included where they go there. */
+export const tooLong = (item: Item, o: Options) =>
+  item.long || (!stepTasks(item, o).length && Array.from(`${item.description}\n\n${listOf(item.steps)}`.trim()).length > MAX_DESCRIPTION);
+
 /** The description of `item` with its steps as a check list under it, within what a description takes. */
 function withSteps({ description, steps }: Item): string {
-  const list = steps.map((s) => `- [${s.doneAt ? "x" : " "}] ${s.title}`).join("\n");
-  const above = cut(description, Math.max(0, MAX_DESCRIPTION - list.length - 2));
+  const list = listOf(steps);
+  const above = cut(description, Math.max(0, MAX_DESCRIPTION - Array.from(list).length - 2));
   return cut([above, list].filter(Boolean).join("\n\n"), MAX_DESCRIPTION);
 }
 
