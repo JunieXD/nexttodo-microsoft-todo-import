@@ -4,7 +4,7 @@ import type { Recurrence } from "./repeat.ts";
 import { say } from "./text.ts";
 
 /** Of the app registered with Microsoft for this plugin (DEVELOPMENT.md#微软的应用). */
-const CLIENT_ID = "";
+const CLIENT_ID = "eca76cb1-6863-4ef4-a095-abb6bbfd2375";
 /** Personal accounts and those of a company or school alike. */
 const SITE = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const LISTS = "https://graph.microsoft.com/v1.0/me/todo/lists";
@@ -84,6 +84,17 @@ export interface TodoFile {
 }
 
 const filesOf = (list: string, task: string) => `${LISTS}/${encodeURIComponent(list)}/tasks/${encodeURIComponent(task)}/attachments`;
+
+/** Whether Microsoft gives out the files on tasks (DEVELOPMENT.md#to-do-的接口): asked of the first task with some. */
+export async function givesFiles(token: string, lists: TodoList[]): Promise<boolean> {
+  for (const list of lists) {
+    const task = list.tasks.find((t) => t.hasAttachments);
+    if (!task) continue;
+    const res = await fetch(filesOf(list.id, task.id), { headers: { Authorization: `Bearer ${token}` } });
+    return res.status !== 401 && res.status !== 403;
+  }
+  return true;
+}
 
 export const files = (token: string, list: string, task: string) => pages<TodoFile>(token, filesOf(list, task));
 

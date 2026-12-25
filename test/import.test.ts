@@ -27,7 +27,7 @@ const task = (t: Partial<TodoTask>): TodoTask => ({
 const utc = (dateTime: string) => ({ dateTime: `${dateTime}:00.0000000`, timeZone: "UTC" });
 const list = (displayName: string, tasks: TodoTask[], wellknownListName = "none"): TodoList => ({ id: `list ${displayName}`, displayName, wellknownListName, tasks });
 const NOW = Date.parse("2026-12-20T00:00:00Z");
-const planned = (lists: TodoList[], zone = "Asia/Shanghai") => plan(lists, zone, NOW, "（无标题）", (html) => html.replace(/<[^>]*>/g, ""));
+const planned = (lists: TodoList[], zone = "Asia/Shanghai") => plan(lists, zone, NOW, "（无标题）", (html) => html.replace(/<[^>]*>/g, ""), "given");
 const only = (t: Partial<TodoTask>, zone?: string) => planned([list("家", [task(t)])], zone)[0].items[0];
 
 const ALL: Options = { without: new Set(), into: null, done: true, steps: "lines", files: true };
@@ -166,4 +166,10 @@ test("undoing deletes the folders an import made, but for those with something e
     { op: "task.delete", id: made.steps[0] },
     { op: "folder.delete", id: folders[0].id },
   ]);
+});
+
+test("the list of flagged mail comes only with something in it", () => {
+  const names = (...lists: TodoList[]) => planned(lists).map((l) => l.name);
+  assert.deepEqual(names(list("家", []), list("Flagged Emails", [], "flaggedEmails")), ["家"]);
+  assert.deepEqual(names(list("Flagged Emails", [task({ title: "回信" })], "flaggedEmails")), ["Flagged Emails"]);
 });

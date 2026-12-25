@@ -17,6 +17,8 @@
 - 截止只有日期，给的是设它的那个时区当天零点，换成了 UTC：北京时间 12 月 25 日是 `2026-12-24T16:00:00`。经接口设的可能是 UTC 的零点。所以取离它最近的、这台设备上的零点。
 - `completedDateTime` 同样只有日期；几点完成的看 `lastModifiedDateTime`。
 - 步骤和链接用 `$expand=checklistItems,linkedResources` 跟着任务一起取，附件要逐个任务取。
+- 个人账号读附件回 401 `accessDenied`，v1.0 和 beta 都是，`$expand=attachments` 也不带附件（2026-12-25 用真账号试过），虽然文档写着 `Tasks.Read` 就够；[别人也报过](https://learn.microsoft.com/en-us/answers/questions/6043681/microsoft-graph-to-do-attachments-return-401-with)，微软没有答复。所以登录后先试读一个，读不了的只在预览里列出来。哪天能读了，不用改就能导入。
+- 没用过“已标记的电子邮件”的账号，接口里也有这个列表，是空的。
 - 一个应用在一个邮箱上同时最多 4 个请求，10 分钟最多 1 万个；超了回 429，`Retry-After` 写着等几秒。
 - 任务移到别的列表，ID 就变了。
 - “我的一天”、列表的分组、手动排的顺序和共享的成员，接口里没有。

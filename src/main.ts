@@ -2,7 +2,7 @@
 // undo (README.md#怎么用).
 
 import type { Data, FolderId } from "@nexttodo/plugin";
-import { download, files, read, signIn } from "./graph.ts";
+import { download, files, givesFiles, read, signIn } from "./graph.ts";
 import { textOf } from "./html.ts";
 import { type Chosen, type Made, type Options, batches, chosen, make, stepTasks, unmake } from "./make.ts";
 import { type Item, type List, daysAfter, plan } from "./plan.ts";
@@ -78,7 +78,9 @@ async function draw() {
 
 async function readImports(): Promise<Map<string, Import>> {
   const keys = (await nt.storage.keys()).filter((k) => k.startsWith(IMPORT));
-  return new Map(await Promise.all(keys.map(async (k) => [k, unpack((await nt.storage.get(k)) as Packed)] as const)));
+  const found = await Promise.all(keys.map(async (k) => [k, (await nt.storage.get(k)) as Packed | undefined] as const));
+  // One forgotten while they are read is gone, as an import does with those undone.
+  return new Map(found.flatMap(([k, i]) => (i ? [[k, unpack(i)] as const] : [])));
 }
 
 /** To Do's IDs are long and start alike: `common` is that start, kept once. */
@@ -153,10 +155,11 @@ async function connect() {
     if (!token) return go({ at: "start" });
     go({ at: "reading", count: 0 });
     const found = await read(token, (count) => mine === connecting && go({ at: "reading", count }));
+    const given = (await givesFiles(token, found)) ? "given" : "withheld";
     const imports = await readImports();
     const { folders } = await nt.data();
     if (mine !== connecting) return;
-    const lists = plan(found, Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now(), say().untitled, textOf);
+    const lists = plan(found, Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now(), say().untitled, textOf, given);
     const last = [...imports.values()].sort((a, b) => b.at - a.at)[0];
     const into = folders.find((f) => f.id === last?.into)?.id ?? null;
     options = { without: new Set(lists.filter((l) => l.mail)), into, done: true, steps: "lines", files: true };
@@ -186,7 +189,7 @@ function stillThere(imports: Map<string, Import>, data: Data, into: FolderId | n
 /** Those of `picks` whose files are to come: new, or imported before without them. */
 function withFiles(picks: Chosen[], tasks: Made["tasks"], data: Data) {
   const has = new Set(data.attachments.map((a) => a.task_id));
-  return options.files ? picks.filter((p) => p.item.files && !has.has(tasks[p.item.key])) : [];
+  return options.files ? picks.filter((p) => p.item.files === "given" && !has.has(tasks[p.item.key])) : [];
 }
 
 function preview({ lists, busy }: Extract<Stage, { at: "preview" }>, data: Data, imports: Map<string, Import>) {
@@ -214,6 +217,7 @@ function preview({ lists, busy }: Extract<Stage, { at: "preview" }>, data: Data,
     ...said((i) => i.once, t.once),
     ...said((i) => i.lost, t.lost),
     ...said((i) => i.long, t.long),
+    ...said((i) => i.files === "withheld", t.withheld),
   );
 
   const chips = lists.map((l) => {
@@ -249,7 +253,7 @@ function preview({ lists, busy }: Extract<Stage, { at: "preview" }>, data: Data,
     return row(label, sub, s);
   };
   const items = lists.flatMap((l) => l.items);
-  const some = { done: items.some((i) => i.doneAt), files: items.some((i) => i.files), steps: items.some((i) => i.steps.length && !i.doneAt) };
+  const some = { done: items.some((i) => i.doneAt), files: items.some((i) => i.files === "given"), steps: items.some((i) => i.steps.length && !i.doneAt) };
   const as = el("nt-select", { slot: "end", value: o.steps }, ...(["lines", "tasks"] as const).map((value) => el("option", { value }, value === "lines" ? t.asLines : t.asTasks)));
   as.addEventListener("change", () => set({ steps: (as as HTMLElement & { value: Options["steps"] }).value }));
 

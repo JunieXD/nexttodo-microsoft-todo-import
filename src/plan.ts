@@ -19,8 +19,8 @@ export interface Item {
   /** Where its repeat ends after so many times: how many, from when on. */
   times?: { count: number; from: string };
   steps: Step[];
-  /** With files, which are read from its list there. */
-  files: boolean;
+  /** With files: read from its list there, or withheld by Microsoft. */
+  files?: "given" | "withheld";
   /** With more text than a description takes: only the first of it comes. */
   long: boolean;
   /** Repeating in a way NextTodo can't: only this time comes. */
@@ -56,20 +56,22 @@ const DAY = 24 * HOUR;
 type Clock = (at: number) => { date: string; time: string };
 
 /** The lists, with what each task is made with at `now` on a device in time zone `zone`. `untitled` titles those without a title
- * or any text; `text` reads a note's HTML. */
-export function plan(lists: TodoList[], zone: string, now: number, untitled: string, text: (html: string) => string): List[] {
+ * or any text; `text` reads a note's HTML; `files` is what becomes of those with files. */
+export function plan(lists: TodoList[], zone: string, now: number, untitled: string, text: (html: string) => string, files: Item["files"]): List[] {
   // Sweden writes them as `2026-10-15 08:00`.
   const format = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: zone });
   const clock: Clock = (at) => {
     const [date, time] = format.format(at).split(" ");
     return { date, time };
   };
-  return lists.map((l) => ({
+  // To Do shows the one of flagged mail only to those who use it, and Graph gives it to all.
+  const shown = lists.filter((l) => l.wellknownListName !== "flaggedEmails" || l.tasks.length);
+  return shown.map((l) => ({
     id: l.id,
     name: l.wellknownListName === "defaultList" ? "" : cut(oneLine(l.displayName.replace(/\//g, "／")), MAX_NAME),
     mail: l.wellknownListName === "flaggedEmails",
     // New ones come first there.
-    items: [...l.tasks].sort((a, b) => Date.parse(b.createdDateTime) - Date.parse(a.createdDateTime)).map((t) => item(t, clock, now, untitled, text)),
+    items: [...l.tasks].sort((a, b) => Date.parse(b.createdDateTime) - Date.parse(a.createdDateTime)).map((t) => ({ ...item(t, clock, now, untitled, text), ...(t.hasAttachments && { files }) })),
   }));
 }
 
@@ -93,7 +95,6 @@ function item(t: TodoTask, clock: Clock, now: number, untitled: string, text: (h
     steps: [...(t.checklistItems ?? [])]
       .sort((a, b) => Date.parse(a.createdDateTime) - Date.parse(b.createdDateTime))
       .map((s) => ({ title: cut(oneLine(s.displayName), MAX_TITLE) || untitled, ...(s.isChecked && { doneAt: Date.parse(s.checkedDateTime ?? t.lastModifiedDateTime) }) })),
-    files: !!t.hasAttachments,
     long: description !== whole,
   };
 }
